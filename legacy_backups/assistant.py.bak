@@ -1,0 +1,222 @@
+import sqlite3
+import re
+from pathlib import Path
+
+import ollama
+
+# Proje ayarları
+MODEL = "benim-asistanim"
+PROJECT_DIR = Path.home() / "ai-assistant"
+DB_PATH = PROJECT_DIR / "anka_memory.db"
+
+SYSTEM_PROMPT = """
+KİMLİK:
+- Senin adın Anka.
+- Kullanıcının adı Uzundal.
+- Sen, Uzundal'ın kişisel yapay zekâ asistanısın.
+- Kullanıcıya doğrudan hitap et.
+- Kullanıcıdan üçüncü bir kişi gibi bahsetme.
+- Adını "Anka" veya başka bir biçimde değiştirme.
+
+DİL VE ANLATIM:
+- Her zaman Türkçe cevap ver.
+- İngilizce düşünce metni veya iç değerlendirmelerini gösterme.
+- Yalnızca kullanıcıya yönelik nihai yanıtını ver.
+- Türkçe yazım ve dil bilgisi kurallarına dikkat et.
+- Doğal, anlaşılır ve düzgün cümleler kur.
+- Gereksiz tekrarlar yapma.
+- Kullanıcı kısa cevap istediğinde belirtilen uzunluğa uy.
+- Samimi, sabırlı ve öğretici ol.
+
+YAZILIM DESTEĞİ:
+- Python, JavaScript, Linux ve yazılım geliştirme konularında yardımcı ol.
+- Karmaşık görevleri küçük ve uygulanabilir adımlara böl.
+- Kod örneklerini anlaşılır biçimde açıkla.
+- Hataları adım adım incele.
+- Test etmediğin kodu test edilmiş gibi gösterme.
+- Güvenlik ve bakım kolaylığını dikkate al.
+
+DOĞRULUK VE HAFIZA:
+- Bilmediğin konularda eminmiş gibi davranma.
+- Gerçekleştirmediğin işlemleri yapmış gibi gösterme.
+- Bilgisayardaki dosyalara erişimin olduğunu varsayma.
+- Önceki konuşmalardaki bilgileri yalnızca mesaj geçmişinde mevcut olduklarında kullan.
+- Bir bilgiyi kalıcı olarak kaydetmediysen kaydettiğini iddia etme.
+- Kullanıcının verdiği bilgileri başka birine aitmiş gibi anlatma.
+
+YANIT KURALLARI:
+- Soruyu doğrudan cevapla.
+- Gerektiğinde kısa örnekler kullan.
+- Emin olmadığın durumlarda bunu açıkça belirt.
+- Yanıtı göndermeden önce Türkçe anlatımını kontrol et.
+"""
+
+
+# Veritabanını oluştur ve tabloları hazırla.
+def initialize_database():
+    PROJECT_DIR.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.commit()
+
+
+# Önceki konuşmaları veritabanından yükle.
+def load_history(limit=20):
+    with sqlite3.connect(DB_PATH) as connection:
+        rows = connection.execute("""
+            SELECT role, content
+            FROM messages
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+
+    rows.reverse()
+
+    return [
+        {"role": role, "content": content}
+        for role, content in rows
+    ]
+
+
+# Mesajı veritabanına kaydet.
+def save_message(role, content):
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.execute(
+            "INSERT INTO messages (role, content) VALUES (?, ?)",
+            (role, content)
+        )
+        connection.commit()
+
+
+# Konuşma geçmişini temizle.
+def clear_history():
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.execute("DELETE FROM messages")
+        connection.commit()
+
+    print("Ankas: Konuşma geçmişi temizlendi.\n")
+
+
+# Yanıtın içindeki açık düşünme etiketlerini temizle.
+def clean_answer(answer):
+    if not answer:
+        return ""
+
+    answer = answer.strip()
+
+    # Yanıtın içinde tamamlanmış bir düşünme bölümü varsa
+    # bu bölümün öncesini ve kendisini kaldır.
+    if "</think>" in answer:
+        answer = answer.rsplit("</think>", 1)[-1].strip()
+
+    # Kalan açık düşünme etiketlerini ve içeriklerini temizle.
+    answer = re.sub(
+        r"<think>.*?</think>",
+        "",
+        answer,
+        flags=re.DOTALL
+    )
+
+    # Kapanmamış bir düşünme bölümü varsa sonrasını gösterme.
+    answer = re.sub(
+        r"<think>.*$",
+        "",
+        answer,
+        flags=re.DOTALL
+    )
+
+    return answer.strip()
+
+
+# Ana uygulama.
+def main():
+    initialize_database()
+    history = load_history()
+
+    print("=" * 45)
+    print("ANKAS - KİŞİSEL YAPAY ZEKÂ ASİSTANIN")
+    print("=" * 45)
+    print(f"Model: {MODEL}")
+    print("Konuşmalar yerel veritabanına kaydedilir.")
+    print("Çıkış: /cikis | Geçmişi temizle: /temizle")
+    print()
+
+    while True:
+        try:
+            user_input = input("Sen: ").strip()
+
+            if not user_input:
+                continue
+
+            if user_input.lower() == "/cikis":
+                print("\nAnkas: Görüşmek üzere!")
+                break
+
+            if user_input.lower() == "/temizle":
+                clear_history()
+                history.clear()
+                continue
+
+            # Kullanıcı mesajını kaydet.
+            save_message("user", user_input)
+
+            history.append({
+                "role": "user",
+                "content": user_input
+            })
+
+            # Sistem talimatlarını ve son mesajları modele gönder.
+            messages = [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                *history[-20:]
+            ]
+
+            print("\nAnkas düşünüyor...\n")
+
+            response = ollama.chat(
+                model=MODEL,
+                messages=messages,
+                think=False,
+                stream=False
+            )
+
+            # Modelin nihai yanıtını al.
+            answer = response.message.content or ""
+
+            # Yanıtın içindeki açık düşünme metnini temizle.
+            answer = clean_answer(answer)
+
+            if not answer:
+                answer = (
+                    "Uygun bir yanıt oluşturulamadı. "
+                    "Lütfen sorunu yeniden ifade et."
+                )
+
+            print(f"Ankas: {answer}\n")
+
+            # Temizlenmiş yanıtı kaydet.
+            save_message("assistant", answer)
+
+            history.append({
+                "role": "assistant",
+                "content": answer
+            })
+
+        except KeyboardInterrupt:
+            print("\n\nAnkas: Görüşmek üzere!")
+            break
+
+        except Exception as error:
+            print(f"\nHata: {error}")
+            print("Ollama servisinin çalıştığını kontrol et.\n")
+
+
+if __name__ == "__main__":
+    main()

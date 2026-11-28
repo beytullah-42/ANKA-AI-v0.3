@@ -1,0 +1,13 @@
+{
+  "manifest_version": 1,
+  "id": "anka_memory",
+  "type": "plugin",
+  "name": "ANKA Memory",
+  "description": "Read-only, on-demand search of ANKA's imported memory records.",
+  "version": "0.1.0",
+  "min_app_version": "2.9.1",
+  "author": "ANKA AI",
+  "contact": "ANKA AI",
+  "external_dependencies": [],
+  "entrypoint": "plugin.py:AnkaMemoryPlugin"
+}

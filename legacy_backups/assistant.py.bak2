@@ -1,0 +1,473 @@
+import sqlite3
+import re
+from pathlib import Path
+
+import ollama
+
+# ==================================================
+# PROJE AYARLARI
+# ==================================================
+
+MODEL = "benim-asistanim"
+PROJECT_DIR = Path.home() / "ai-assistant"
+DB_PATH = PROJECT_DIR / "anka_memory.db"
+
+SYSTEM_PROMPT = """
+KİMLİK:
+- Senin adın Anka.
+- Kullanıcının adı Uzundal.
+- Sen, Uzundal'ın kişisel yapay zekâ asistanısın.
+- Kendini Anka olarak tanıt.
+- Kullanıcıya doğrudan hitap et.
+
+DİL VE ANLATIM:
+- Her zaman Türkçe cevap ver.
+- Doğal, anlaşılır ve düzgün cümleler kur.
+- Samimi, sabırlı ve öğretici ol.
+- Gereksiz tekrarlar yapma.
+- Kullanıcı kısa cevap istediğinde kısa cevap ver.
+
+YAZILIM DESTEĞİ:
+- Python, JavaScript, Linux ve yazılım geliştirme konularında yardımcı ol.
+- Karmaşık görevleri küçük adımlara böl.
+- Kod örneklerini anlaşılır biçimde açıkla.
+- Hataları adım adım incele.
+- Test etmediğin kodu test edilmiş gibi gösterme.
+
+HAFIZA:
+- Sana verilen KALICI HAFIZA bölümündeki bilgileri gerektiğinde kullan.
+- Bu bilgiler önceki oturumlardan kalmış olabilir.
+- İlgili bilgileri doğal biçimde cevaplarına yansıt.
+- Hafızada olmayan bir bilgiyi hatırlıyormuş gibi davranma.
+- Bir bilgiyi kaydettiğini, ancak sistem gerçekten kaydettiyse söyle.
+- Kullanıcı bir bilgiyi düzeltirse eski bilgiyi sorgulamaya açık ol.
+
+DOĞRULUK:
+- Bilmediğin konularda eminmiş gibi davranma.
+- Gerçekleştirmediğin işlemleri yapmış gibi gösterme.
+- Bilgisayardaki dosyalara erişimin olduğunu varsayma.
+- Soruyu doğrudan cevapla.
+"""
+
+
+# ==================================================
+# VERİTABANI
+# ==================================================
+
+def initialize_database():
+    PROJECT_DIR.mkdir(parents=True, exist_ok=True)
+
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS memories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                content TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+
+# ==================================================
+# KONUŞMA GEÇMİŞİ
+# ==================================================
+
+def load_history(limit=20):
+    with sqlite3.connect(DB_PATH) as connection:
+        rows = connection.execute("""
+            SELECT role, content
+            FROM messages
+            ORDER BY id DESC
+            LIMIT ?
+        """, (limit,)).fetchall()
+
+    rows.reverse()
+
+    return [
+        {"role": role, "content": content}
+        for role, content in rows
+    ]
+
+
+def save_message(role, content):
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.execute(
+            "INSERT INTO messages (role, content) VALUES (?, ?)",
+            (role, content)
+        )
+
+
+def clear_history():
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.execute("DELETE FROM messages")
+
+    print("Anka: Konuşma geçmişi temizlendi.")
+    print("Kalıcı hafıza kayıtların korunuyor.\n")
+
+
+# ==================================================
+# KALICI HAFIZA
+# ==================================================
+
+def save_memory(content):
+    content = content.strip()
+
+    if not content:
+        return False
+
+    with sqlite3.connect(DB_PATH) as connection:
+        # Aynı bilginin tekrar tekrar kaydedilmesini önle.
+        existing = connection.execute(
+            "SELECT id FROM memories WHERE content = ?",
+            (content,)
+        ).fetchone()
+
+        if existing:
+            return False
+
+        connection.execute(
+            "INSERT INTO memories (content) VALUES (?)",
+            (content,)
+        )
+
+    return True
+
+
+def load_memories():
+    with sqlite3.connect(DB_PATH) as connection:
+        rows = connection.execute("""
+            SELECT id, content, created_at
+            FROM memories
+            ORDER BY id DESC
+        """).fetchall()
+
+    return rows
+
+
+def delete_memory(memory_id):
+    with sqlite3.connect(DB_PATH) as connection:
+        cursor = connection.execute(
+            "DELETE FROM memories WHERE id = ?",
+            (memory_id,)
+        )
+
+    return cursor.rowcount > 0
+
+
+def clear_memories():
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.execute("DELETE FROM memories")
+
+
+def find_relevant_memories(user_input, limit=5):
+    """
+    Kullanıcının mesajındaki kelimelerle ilişkili
+    hafıza kayıtlarını basitçe bulur.
+    """
+
+    memories = load_memories()
+
+    if not memories:
+        return []
+
+    def tokenize(text):
+        return set(
+            re.findall(r"[a-zA-ZçğıöşüÇĞİÖŞÜ0-9]+", text.lower())
+        )
+
+    query_words = tokenize(user_input)
+
+    # Sık kullanılan kelimeleri çıkar.
+    stop_words = {
+        "bir", "ve", "ile", "bu", "şu", "o",
+        "ben", "benim", "sen", "senin", "mi",
+        "mı", "mu", "mü", "ne", "nasıl", "için",
+        "de", "da", "ki", "ama", "veya", "çok",
+        "daha", "bana", "beni", "benimle",
+        "hatırlıyor", "musun", "muyum"
+    }
+
+    query_words -= stop_words
+
+    if not query_words:
+        return []
+
+    scored_memories = []
+
+    for memory_id, content, created_at in memories:
+        memory_words = tokenize(content)
+
+        overlap = query_words & memory_words
+
+        if overlap:
+            score = len(overlap) / max(len(query_words), 1)
+
+            scored_memories.append(
+                (score, memory_id, content)
+            )
+
+    scored_memories.sort(
+        key=lambda item: (item[0], item[1]),
+        reverse=True
+    )
+
+    return [
+        content
+        for score, memory_id, content in scored_memories[:limit]
+    ]
+
+
+def build_memory_context(user_input):
+    memories = find_relevant_memories(user_input)
+
+    if not memories:
+        return ""
+
+    lines = [
+        "KALICI HAFIZA:",
+        "Aşağıdaki kayıtlar önceki oturumlardan saklanmıştır."
+    ]
+
+    for memory in memories:
+        lines.append(f"- {memory}")
+
+    return "\n".join(lines)
+
+
+def show_memories():
+    memories = load_memories()
+
+    print("\n--- ANKA'NIN KALICI HAFIZASI ---")
+
+    if not memories:
+        print("Henüz kayıtlı bilgi yok.")
+    else:
+        for memory_id, content, created_at in memories:
+            print(f"[{memory_id}] {content} ({created_at})")
+
+    print("--------------------------------\n")
+
+
+# ==================================================
+# YANIT TEMİZLEME
+# ==================================================
+
+def clean_answer(answer):
+    if not answer:
+        return ""
+
+    answer = answer.strip()
+
+    if "</think>" in answer:
+        answer = answer.rsplit("</think>", 1)[-1].strip()
+
+    answer = re.sub(
+        r"<think>.*?</think>",
+        "",
+        answer,
+        flags=re.DOTALL
+    )
+
+    answer = re.sub(
+        r"<think>.*$",
+        "",
+        answer,
+        flags=re.DOTALL
+    )
+
+    return answer.strip()
+
+
+# ==================================================
+# KOMUTLAR
+# ==================================================
+
+def show_help():
+    print("""
+Anka komutları:
+
+  /hafiza
+      Kaydedilmiş kalıcı bilgileri gösterir.
+
+  /hatirla <bilgi>
+      Bir bilgiyi kalıcı hafızaya kaydeder.
+
+  /unut <id>
+      Belirtilen hafıza kaydını siler.
+
+  /hafiza_temizle
+      Bütün kalıcı hafıza kayıtlarını siler.
+
+  /temizle
+      Konuşma geçmişini siler, kalıcı hafızayı korur.
+
+  /yardim
+      Komutları gösterir.
+
+  /cikis
+      Programdan çıkar.
+""")
+
+
+# ==================================================
+# ANA UYGULAMA
+# ==================================================
+
+def main():
+    initialize_database()
+    history = load_history()
+
+    print("=" * 45)
+    print("ANKA - KİŞİSEL YAPAY ZEKÂ ASİSTANIN")
+    print("=" * 45)
+    print(f"Model: {MODEL}")
+    print("Konuşmalar ve kalıcı hafıza yerel veritabanında tutulur.")
+    print("Komutlar için /yardim yaz.")
+    print()
+
+    while True:
+        try:
+            user_input = input("Sen: ").strip()
+
+            if not user_input:
+                continue
+
+            command = user_input.lower()
+
+            # Çıkış
+            if command == "/cikis":
+                print("\nAnka: Görüşürüz Uzundal!")
+                break
+
+            # Yardım
+            if command == "/yardim":
+                show_help()
+                continue
+
+            # Hafızayı görüntüle
+            if command == "/hafiza":
+                show_memories()
+                continue
+
+            # Hafızaya bilgi ekle
+            if command.startswith("/hatirla "):
+                memory_content = user_input[len("/hatirla "):].strip()
+
+                if not memory_content:
+                    print("Kullanım: /hatirla <bilgi>\n")
+                    continue
+
+                if save_memory(memory_content):
+                    print("Anka: Bu bilgiyi kalıcı hafızama kaydettim.\n")
+                else:
+                    print("Anka: Bu bilgi zaten hafızamda kayıtlı.\n")
+
+                continue
+
+            # Belirli bir hafıza kaydını sil
+            if command.startswith("/unut "):
+                try:
+                    memory_id = int(user_input.split(maxsplit=1)[1])
+                except (ValueError, IndexError):
+                    print("Kullanım: /unut <id>\n")
+                    continue
+
+                if delete_memory(memory_id):
+                    print("Anka: Hafıza kaydını sildim.\n")
+                else:
+                    print("Anka: Bu ID ile kayıtlı bir bilgi bulamadım.\n")
+
+                continue
+
+            # Bütün hafızayı sil
+            if command == "/hafiza_temizle":
+                confirmation = input(
+                    "Bütün kalıcı hafıza silinecek. "
+                    "Onaylamak için EVET yaz: "
+                ).strip()
+
+                if confirmation == "EVET":
+                    clear_memories()
+                    print("Anka: Kalıcı hafızam temizlendi.\n")
+                else:
+                    print("Anka: İşlem iptal edildi.\n")
+
+                continue
+
+            # Konuşma geçmişini temizle
+            if command == "/temizle":
+                clear_history()
+                history.clear()
+                continue
+
+            # Kullanıcı mesajını kaydet
+            save_message("user", user_input)
+
+            history.append({
+                "role": "user",
+                "content": user_input
+            })
+
+            # İlgili kalıcı hafızayı bul
+            memory_context = build_memory_context(user_input)
+
+            messages = [
+                {"role": "system", "content": SYSTEM_PROMPT}
+            ]
+
+            # Yalnızca ilgili hafıza kayıtlarını modele gönder
+            if memory_context:
+                messages.append({
+                    "role": "system",
+                    "content": memory_context
+                })
+
+            messages.extend(history[-20:])
+
+            print("\nAnka düşünüyor...\n")
+
+            response = ollama.chat(
+                model=MODEL,
+                messages=messages,
+                think=False,
+                stream=False
+            )
+
+            answer = clean_answer(
+                response.message.content or ""
+            )
+
+            if not answer:
+                answer = (
+                    "Uygun bir yanıt oluşturamadım. "
+                    "Lütfen tekrar dener misin?"
+                )
+
+            print(f"Anka: {answer}\n")
+
+            save_message("assistant", answer)
+
+            history.append({
+                "role": "assistant",
+                "content": answer
+            })
+
+        except KeyboardInterrupt:
+            print("\n\nAnka: Görüşürüz Uzundal!")
+            break
+
+        except Exception as error:
+            print(f"\nHata: {error}")
+            print("Ollama servisinin çalıştığını kontrol et.\n")
+
+
+if __name__ == "__main__":
+    main()

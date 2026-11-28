@@ -1,0 +1,5 @@
+.venv-pygpt/
+venv/
+.venv/
+__pycache__/
+*.pyc

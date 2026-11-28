@@ -1,0 +1,1374 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ANKA AI — Kişisel Yapay Zekâ & Kodlama Ajanı</title>
+  <style>
+    :root {
+      --bg: #090e17;
+      --sidebar-bg: #0d1522;
+      --card-bg: rgba(21, 32, 48, 0.7);
+      --card-border: rgba(148, 163, 184, 0.12);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --cyan: #06b6d4;
+      --cyan-glow: rgba(6, 182, 212, 0.25);
+      --emerald: #10b981;
+      --indigo: #6366f1;
+      --user-msg: linear-gradient(135deg, #0e4c64 0%, #16365c 100%);
+      --assistant-msg: rgba(18, 29, 45, 0.85);
+      --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: Consolas, "Courier New", monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* HEADER */
+    header {
+      height: 64px;
+      padding: 0 24px;
+      background: rgba(13, 21, 34, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #06b6d4, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      box-shadow: 0 0 20px var(--cyan-glow);
+    }
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      border-left: 1px solid var(--card-border);
+      padding-left: 12px;
+    }
+    .badges {
+      display: flex;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    /* LAYOUT */
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      height: calc(100vh - 64px);
+      overflow: hidden;
+    }
+
+    /* SIDEBAR */
+    aside {
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 16px;
+      overflow-y: auto;
+      min-height: 0;
+      height: 100%;
+    }
+    .btn-new {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.25);
+    }
+    .btn-new:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35);
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #64748b;
+      margin: 8px 0 4px;
+    }
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-btn {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--card-border);
+    }
+    .nav-btn.active {
+      background: rgba(6, 182, 212, 0.12);
+      border-color: rgba(6, 182, 212, 0.3);
+      color: #38bdf8;
+      font-weight: 600;
+    }
+    .chat-btn {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .aside-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--card-border);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* MAIN CHAT AREA */
+    main {
+      display: flex;
+      flex-direction: column;
+      height: 100%;        /* fill grid cell */
+      min-height: 0;       /* allow shrink below content size */
+      overflow: hidden;    /* clip children – input-bar stays inside */
+      background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.04), transparent 40%),
+                  radial-gradient(circle at bottom left, rgba(6, 182, 212, 0.04), transparent 40%),
+                  var(--bg);
+      position: relative;
+    }
+    .messages-container {
+      flex: 1 1 0%;       /* grow to fill, shrink below own content size */
+      min-height: 0;      /* critical: without this flex child won't shrink */
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 24px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* WELCOME HERO */
+    .welcome-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 24px;
+      margin: 12px 0 20px;
+      backdrop-filter: blur(10px);
+    }
+    .welcome-card h2 {
+      font-size: 18px;
+      color: #38bdf8;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .welcome-card p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip:hover {
+      background: rgba(6, 182, 212, 0.15);
+      border-color: rgba(6, 182, 212, 0.4);
+      color: #38bdf8;
+      transform: translateY(-1px);
+    }
+
+    /* MESSAGE BUBBLES */
+    .msg-wrap {
+      display: flex;
+      flex-direction: column;
+      max-width: 85%;
+      gap: 4px;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg-wrap.user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+    .msg-wrap.assistant {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+    .msg-sender {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 4px;
+    }
+    .msg {
+      padding: 14px 18px;
+      border-radius: 16px;
+      font-size: 14.5px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    }
+    .msg-wrap.user .msg {
+      background: var(--user-msg);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-top-right-radius: 4px;
+      color: #fff;
+    }
+    .msg-wrap.assistant .msg {
+      background: var(--assistant-msg);
+      border: 1px solid var(--card-border);
+      border-top-left-radius: 4px;
+      backdrop-filter: blur(8px);
+    }
+    .memory-pill {
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34d399;
+      padding: 3px 8px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .code-block {
+      background: #080d16;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 13px;
+      margin: 8px 0;
+      overflow-x: auto;
+    }
+
+    /* INPUT BAR */
+    .input-bar {
+      flex: 0 0 auto;     /* never grow, never shrink — always takes its natural height */
+      position: relative;
+      z-index: 20;
+      padding: 14px 24px 18px;
+      background: rgba(13, 21, 34, 0.98);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--card-border);
+    }
+    .input-form {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .input-box {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      background: rgba(18, 29, 45, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 8px 12px;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    }
+    .input-box:focus-within {
+      border-color: #0ea5e9;
+      box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2), 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+    textarea {
+      flex: 1;
+      background: transparent;
+      color: var(--text);
+      border: none;
+      outline: none;
+      font-family: var(--font);
+      font-size: 14.5px;
+      line-height: 1.5;
+      resize: none;
+      min-height: 44px;
+      max-height: 160px;
+      padding: 8px 4px;
+    }
+    textarea::placeholder {
+      color: #64748b;
+    }
+    .btn-send {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 42px;
+      transition: all 0.15s ease;
+    }
+    .btn-send:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.4);
+    }
+    .btn-send:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .input-hint {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #64748b;
+      padding: 0 6px;
+    }
+
+    /* CODING AGENT MODAL / DRAWER */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal {
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      width: 90%;
+      max-width: 780px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h3 {
+      font-size: 16px;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px;
+    }
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .code-input {
+      width: 100%;
+      height: 140px;
+      font-family: var(--mono);
+      font-size: 13px;
+      background: #080d16;
+      color: #e2e8f0;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-act {
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-act:hover {
+      background: #334155;
+      border-color: #64748b;
+    }
+    .btn-act.primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+    }
+    .modal-res {
+      background: #080d16;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .dashboard { width: 100%; max-width: 900px; margin: 0 auto; }
+    .dashboard h2 { margin: 12px 0 6px; color: #38bdf8; }
+    .dashboard-note, .dashboard-card p, .dashboard-empty {
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .dashboard-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin: 16px 0 24px;
+    }
+    .dashboard-stat, .dashboard-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .dashboard-stat strong { display: block; font-size: 22px; color: #38bdf8; }
+    .dashboard-stat span { color: var(--text-muted); font-size: 13px; }
+    .dashboard-section { margin: 20px 0 10px; font-size: 16px; }
+    .dashboard-list { display: grid; gap: 10px; }
+    .dashboard-card h3 { font-size: 14px; margin-bottom: 5px; }
+    .input-box { position: relative; flex-wrap: wrap; }
+    .voice-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .voice-btn {
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      background: #1e293b;
+      color: var(--text);
+      padding: 7px 9px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .voice-btn[aria-pressed="true"] { border-color: var(--cyan); color: #67e8f9; }
+    .voice-btn:disabled { cursor: not-allowed; opacity: .5; }
+    #speech-status { color: var(--text-muted); }
+    @media (max-width: 600px) {
+      .input-box textarea { flex-basis: 100%; }
+      .voice-controls { flex: 1; }
+      .input-hint { flex-wrap: wrap; gap: 4px 10px; }
+    }
+
+    @media (max-width: 768px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { display: none; }
+      .voice-controls { right: 76px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">✦</div>
+      <div>
+        <h1>ANKA AI</h1>
+      </div>
+      <div class="brand-sub">Kişisel Yapay Zekâ & Kodlama Ajanı</div>
+    </div>
+    <div class="badges">
+      <div class="badge"><div class="badge-dot"></div> Yerel model</div>
+      <div class="badge">🧠 Hafıza Aktif</div>
+      <div class="badge">💻 Kod İnceleme</div>
+    </div>
+  </header>
+
+  <!-- WORKSPACE LAYOUT -->
+  <div class="layout">
+    
+    <!-- SIDEBAR -->
+    <aside>
+      <button id="new" class="btn-new">
+        <span>+</span> Yeni Sohbet
+      </button>
+
+      <div class="section-title">Sohbet Geçmişi</div>
+      <div id="chats" class="nav-list"></div>
+
+      <div class="section-title">Hafıza & Eski Kayıtlar</div>
+      <div class="nav-list">
+        <button class="nav-btn" data-collection="memories"><span>🧠 Hafızalar</span> <span class="collection-count" data-count="memories">…</span></button>
+        <button class="nav-btn" data-collection="projects"><span>🎯 Projeler</span> <span class="collection-count" data-count="projects">…</span></button>
+        <button class="nav-btn" data-collection="tasks"><span>📋 Görevler</span> <span class="collection-count" data-count="tasks">…</span></button>
+        <button class="nav-btn" data-collection="reminders"><span>⏰ Hatırlatıcılar</span> <span class="collection-count" data-count="reminders">…</span></button>
+      </div>
+
+      <div class="section-title">ANKA Yerel Araçları</div>
+      <div class="nav-list">
+        <button class="nav-btn" id="open-coder"><span>💻 Kod İnceleme Araçları</span> <span>⚡</span></button>
+      </div>
+
+      <div class="aside-footer" id="status">
+        Durum denetleniyor…
+      </div>
+    </aside>
+
+    <!-- MAIN CHAT -->
+    <main>
+      <section id="messages" class="messages-container" aria-live="polite">
+        <div class="welcome-card" id="welcome">
+          <h2>✦ ANKA'ya Hoş Geldin, Uzundal</h2>
+          <p>
+            Yerel modelle çalışan kişisel asistanın hazır. Hava durumu Open-Meteo.com'dan, web araması You.com'un ücretsiz MCP hizmetinden (günde 100 sorguya kadar) alınır. İlgili isteklerde şehir adı veya arama metni dış servislere iletilir. Kod çalıştırma, OS düzeyinde izolasyon sağlanana kadar kapalıdır.
+          </p>
+          <div class="chips">
+            <div class="chip" onclick="quickAsk('Ben kimim ve hafızanda benim hakkımda neler var?')">🧠 Ben kimim & Hafızam</div>
+            <div class="chip" onclick="quickAsk('Python öğrenirken tercihlerim ve öğrenme tarzım nelerdir?')">🐍 Python Tercihlerim</div>
+            <div class="chip" onclick="quickAsk('Uzun vadeli hedefim ve projelerim neler?')">🎯 Hedefim ve Projem</div>
+            <div class="chip" onclick="quickAsk('Bekleyen görevlerim neler?')">📋 Görevlerimi Listele</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INPUT BAR -->
+      <footer class="input-bar">
+        <form id="send" class="input-form">
+          <div class="input-box">
+            <textarea
+              id="prompt"
+              placeholder="ANKA'ya bir şey sor... (Enter ile gönder, Shift+Enter ile alt satır)"
+              aria-label="Mesajın"
+              rows="1"
+              required></textarea>
+            <div class="voice-controls">
+              <button id="mic-toggle" class="voice-btn" type="button"
+                title="Tarayıcı/işletim sistemi ses tanıma. Ses hizmeti çevrimiçi çalışabilir."
+                aria-label="Sesle mesaj yaz" aria-pressed="false">🎙️</button>
+              <button id="speak-toggle" class="voice-btn" type="button"
+                title="ANKA yanıtlarını sesli oku" aria-label="Sesli yanıtı aç/kapat"
+                aria-pressed="false">🔈 Sesli yanıt</button>
+              <button id="conversation-toggle" class="voice-btn" type="button"
+                title="Karşılıklı sesli konuşmayı başlat veya durdur"
+                aria-label="Karşılıklı sesli konuşmayı başlat" aria-pressed="false">🗣️ Konuş</button>
+              <button id="interrupt-toggle" class="voice-btn" type="button" hidden
+                title="ANKA'nın sesini durdurup mikrofonu aç"
+                aria-label="ANKA'nın sesini kes ve konuş">⏹ Sözümü kes</button>
+            </div>
+            <button id="submit" class="btn-send" type="submit">
+              Gönder
+            </button>
+          </div>
+          <div class="input-hint">
+            <span>⏎ <b>Enter</b> ile doğrudan gönderilir · ⇧ <b>Shift + Enter</b> ile alt satıra geçilir</span>
+            <span id="speech-status" role="status" aria-live="polite">Ses hizmeti çevrimiçi işlenebilir.</span>
+            <span id="typing-status"></span>
+          </div>
+        </form>
+      </footer>
+    </main>
+  </div>
+
+  <!-- CODING AGENT MODAL -->
+  <div class="modal-overlay" id="coder-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>💻 ANKA Kod İnceleme Araçları</h3>
+        <button class="modal-close" id="close-coder">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px; color:var(--text-muted);">
+          Python kodunu yapıştırıp sözdizimini inceleyebilir ve adım adım açıklama alabilirsin. Kod çalıştırma, işletim sistemi düzeyinde izolasyon henüz uygulanmadığı için devre dışıdır.
+        </p>
+        <textarea id="agent-code" class="code-input" placeholder="def merhaba(isim):&#10;    return f'Selam {isim}'&#10;&#10;print(merhaba('Uzundal'))"></textarea>
+        
+        <div class="modal-actions">
+          <button class="btn-act primary" id="act-analyze">🔍 Sözdizimi & AST İncele</button>
+          <button class="btn-act" id="act-breakdown">🧩 Adım Adım Parçala (Öğrenme)</button>
+          <button class="btn-act" id="act-exec" disabled title="OS düzeyinde izolasyon uygulanana kadar devre dışı">Kod çalıştırma devre dışı</button>
+        </div>
+
+        <div id="coder-result" class="modal-res" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let current = null;
+    let conversationMode = false;
+    let queuedVoiceSubmit = false;
+    let recognition = null;
+    let transcriptReady = false;
+    let preserveVoiceTurn = false;
+    let recognitionActive = false;
+    let listeningStartPending = false;
+    let voiceFinalTranscript = '';
+    let voiceInterimTranscript = '';
+    let voiceSilenceTimer = null;
+    let speaking = false;
+    let stopRecognitionAfterSpeech = false;
+    let submitting = false;
+    let listenTimer = null;
+    const $ = id => document.getElementById(id);
+    const api = async (path, opts) => {
+      const r = await fetch(path, opts);
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error || 'İşlem başarısız');
+      return data;
+    };
+    const post = (path, obj) => api(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(obj)
+    });
+
+    // Auto-resize textarea
+    const promptEl = $('prompt');
+    promptEl.addEventListener('input', function() {
+      this.style.height = 'auto';
+      this.style.height = Math.min(this.scrollHeight, 160) + 'px';
+    });
+
+    // ENTER TO SEND, SHIFT+ENTER FOR NEWLINE
+    promptEl.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        $('send').requestSubmit();
+      }
+    });
+
+    function quickAsk(text) {
+      promptEl.value = text;
+      promptEl.style.height = 'auto';
+      promptEl.focus();
+      $('send').requestSubmit();
+    }
+
+    async function loadChats() {
+      try {
+        const data = await api('/api/chats');
+        $('chats').replaceChildren();
+        for (const chat of data) {
+          const b = document.createElement('button');
+          b.className = 'nav-btn chat-btn' + (current === chat.id ? ' active' : '');
+          b.textContent = '💬 ' + (chat.title || 'Sohbet #' + chat.id);
+          b.onclick = () => openChat(chat.id);
+          $('chats').append(b);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function openChat(id) {
+      current = id;
+      loadChats();
+      const msgs = await api('/api/messages?chat=' + id);
+      $('messages').replaceChildren();
+      for (const m of msgs) {
+        append(m.role, m.content);
+      }
+    }
+
+    function append(role, text, memoryMatches = 0, liveSources = []) {
+      const wrap = document.createElement('div');
+      wrap.className = 'msg-wrap ' + role;
+
+      const sender = document.createElement('div');
+      sender.className = 'msg-sender';
+      sender.textContent = role === 'user' ? 'Sen (Uzundal)' : '✦ ANKA';
+      wrap.append(sender);
+
+      const div = document.createElement('div');
+      div.className = 'msg';
+      div.textContent = text;
+      wrap.append(div);
+
+      if (role === 'assistant' && memoryMatches > 0) {
+        const pill = document.createElement('div');
+        pill.className = 'memory-pill';
+        pill.textContent = `🧠 ${memoryMatches} hafıza kaydı kullanıldı`;
+        wrap.append(pill);
+      }
+      if (role === 'assistant' && liveSources.length > 0) {
+        const sourcePill = document.createElement('div');
+        sourcePill.className = 'memory-pill';
+        sourcePill.textContent = `🌐 Güncel kaynak: ${liveSources.join(', ')}`;
+        wrap.append(sourcePill);
+      }
+
+      $('messages').append(wrap);
+      $('messages').scrollTop = $('messages').scrollHeight;
+    }
+
+    function recordText(entry, keys) {
+      for (const key of keys) {
+        const value = entry && entry[key];
+        if (typeof value === 'string' && value.trim()) return value.trim();
+        if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+      }
+      return '';
+    }
+
+    function isCompleted(entry) {
+      if (entry && (entry.completed === true || entry.done === true)) return true;
+      const status = recordText(entry, ['status', 'state', 'durum']).toLocaleLowerCase('tr-TR');
+      return ['done', 'completed', 'complete', 'finished', 'tamamlandı', 'tamamlandi', 'bitti']
+        .includes(status);
+    }
+
+    async function showProjectDashboard() {
+      current = null;
+      await loadChats();
+      $('messages').replaceChildren();
+      const dashboard = document.createElement('div');
+      dashboard.className = 'dashboard';
+      const heading = document.createElement('h2');
+      heading.textContent = '🎯 Proje ve Görev Panosu';
+      const note = document.createElement('p');
+      note.className = 'dashboard-note';
+      note.textContent = 'Eski ANKA’dan aktarılan kayıtların salt okunur özeti. En fazla son 200 proje ve 200 görev gösterilir; ilerleme yalnızca listelenen görevlerden hesaplanır.';
+      dashboard.append(heading, note);
+      $('messages').append(dashboard);
+
+      const [projects, tasks] = await Promise.all([
+        api('/api/projects'),
+        api('/api/tasks')
+      ]);
+      const completedTasks = tasks.filter(isCompleted).length;
+      const stats = document.createElement('div');
+      stats.className = 'dashboard-stats';
+      [
+        ['Listelenen proje', projects.length],
+        ['Gösterilen görev', tasks.length],
+        ['Tamamlanan (listede)', completedTasks],
+        ['Tamamlanmamış (listede)', tasks.length - completedTasks]
+      ].forEach(([label, value]) => {
+        const card = document.createElement('div');
+        card.className = 'dashboard-stat';
+        const number = document.createElement('strong');
+        number.textContent = String(value);
+        const caption = document.createElement('span');
+        caption.textContent = label;
+        card.append(number, caption);
+        stats.append(card);
+      });
+      dashboard.append(stats);
+
+      const projectHeading = document.createElement('h3');
+      projectHeading.className = 'dashboard-section';
+      projectHeading.textContent = 'Projeler';
+      const projectList = document.createElement('div');
+      projectList.className = 'dashboard-list';
+      for (const project of projects) {
+        const card = document.createElement('article');
+        card.className = 'dashboard-card';
+        const title = document.createElement('h3');
+        title.textContent = recordText(project, ['title', 'name', 'project_name']) || 'Adsız proje';
+        card.append(title);
+        const descriptionText = recordText(project, ['description', 'summary', 'details']);
+        if (descriptionText) {
+          const description = document.createElement('p');
+          description.textContent = descriptionText;
+          card.append(description);
+        }
+        const projectId = recordText(project, ['id', 'project_id', 'title', 'name', 'project_name']);
+        const linkedTasks = tasks.filter(task =>
+          recordText(task, ['project_id', 'project', 'project_name']) === projectId
+        );
+        if (linkedTasks.length) {
+          const done = linkedTasks.filter(isCompleted).length;
+          const progress = document.createElement('p');
+          progress.textContent = `Görev ilerlemesi: ${done}/${linkedTasks.length} tamamlandı`;
+          card.append(progress);
+        }
+        projectList.append(card);
+      }
+      if (!projects.length) {
+        const empty = document.createElement('p');
+        empty.className = 'dashboard-empty';
+        empty.textContent = 'Aktarılmış proje kaydı bulunmuyor.';
+        projectList.append(empty);
+      }
+      dashboard.append(projectHeading, projectList);
+
+      const taskHeading = document.createElement('h3');
+      taskHeading.className = 'dashboard-section';
+      taskHeading.textContent = 'Görevler';
+      const taskList = document.createElement('div');
+      taskList.className = 'dashboard-list';
+      for (const task of tasks) {
+        const card = document.createElement('article');
+        card.className = 'dashboard-card';
+        const title = document.createElement('h3');
+        title.textContent = recordText(task, ['title', 'name', 'text', 'description']) || 'Adsız görev';
+        const status = document.createElement('p');
+        status.textContent = `Durum: ${recordText(task, ['status', 'state', 'durum']) || (isCompleted(task) ? 'Tamamlandı' : 'Belirtilmemiş')}`;
+        card.append(title, status);
+        taskList.append(card);
+      }
+      if (!tasks.length) {
+        const empty = document.createElement('p');
+        empty.className = 'dashboard-empty';
+        empty.textContent = 'Aktarılmış görev kaydı bulunmuyor.';
+        taskList.append(empty);
+      }
+      dashboard.append(taskHeading, taskList);
+    }
+
+    async function newChat() {
+      const c = await post('/api/chats', {});
+      await loadChats();
+      await openChat(c.id);
+    }
+
+    async function showCollection(name) {
+      if (name === 'projects' || name === 'tasks') {
+        return showProjectDashboard();
+      }
+      current = null;
+      loadChats();
+      const entries = await api('/api/' + name);
+      $('messages').replaceChildren();
+
+      const title = document.createElement('h2');
+      title.style.margin = '12px 0';
+      title.style.color = '#38bdf8';
+      title.textContent = ({
+        memories: '🧠 Hafıza Kayıtları',
+        projects: '🎯 Projeler',
+        tasks: '📋 Görevler',
+        reminders: '⏰ Hatırlatıcılar'
+      })[name] || 'Kayıtlar';
+      $('messages').append(title);
+
+      if (!entries.length) {
+        const p = document.createElement('p');
+        p.style.color = '#94a3b8';
+        p.textContent = 'Bu kategoride henüz kayıt bulunmuyor.';
+        $('messages').append(p);
+        return;
+      }
+
+      for (const entry of entries) {
+        const d = document.createElement('div');
+        d.className = 'msg-wrap assistant';
+        const card = document.createElement('div');
+        card.className = 'msg';
+        card.style.width = '100%';
+        const heading = document.createElement('b');
+        heading.textContent = entry.title || entry.name || entry.text || entry.content || 'Kayıt';
+        card.append(heading);
+        if (entry.description) {
+          const description = document.createElement('p');
+          description.style.marginTop = '6px';
+          description.style.color = '#cbd5e1';
+          description.textContent = entry.description;
+          card.append(description);
+        }
+        const timestamp = document.createElement('div');
+        timestamp.style.fontSize = '11px';
+        timestamp.style.color = '#64748b';
+        timestamp.style.marginTop = '8px';
+        timestamp.textContent = entry.created_at || entry.timestamp || '';
+        card.append(timestamp);
+        d.append(card);
+        $('messages').append(d);
+      }
+    }
+
+    document.querySelectorAll('[data-collection]').forEach(b => {
+      b.onclick = () => showCollection(b.dataset.collection).catch(e => alert(e.message));
+    });
+
+    $('new').onclick = () => newChat().catch(e => alert(e.message));
+
+    function scheduleListening(delay = 300, preserveTurn = false) {
+      clearTimeout(listenTimer);
+      preserveVoiceTurn = preserveTurn;
+      listenTimer = setTimeout(() => {
+        if (!conversationMode || submitting || speaking || !recognition || recognitionActive) return;
+        try {
+          recognition.continuous = true;
+          listeningStartPending = true;
+          recognition.start();
+        } catch (err) {
+          listeningStartPending = false;
+          if (preserveVoiceTurn) {
+            scheduleListening(500, true);
+          } else {
+            $('speech-status').textContent = 'Mikrofon yeniden başlatılamadı. Tekrar deneniyor…';
+            scheduleListening(800);
+          }
+        }
+      }, delay);
+    }
+
+    function submitRecognizedSpeech() {
+      const transcript = [voiceFinalTranscript, voiceInterimTranscript].filter(Boolean).join(' ').trim();
+      queuedVoiceSubmit = false;
+      clearTimeout(listenTimer);
+      clearTimeout(voiceSilenceTimer);
+      listeningStartPending = false;
+      voiceFinalTranscript = '';
+      voiceInterimTranscript = '';
+      preserveVoiceTurn = false;
+      stopRecognitionAfterSpeech = false;
+      if (!conversationMode || !transcript) return;
+      promptEl.value = transcript;
+      promptEl.dispatchEvent(new Event('input'));
+      $('speech-status').textContent = 'Mesaj gönderiliyor…';
+      $('send').requestSubmit();
+    }
+
+    function waitForSpeechEnd() {
+      clearTimeout(voiceSilenceTimer);
+      voiceSilenceTimer = setTimeout(() => {
+        if (!conversationMode) return;
+        if (voiceFinalTranscript.trim() || voiceInterimTranscript.trim()) {
+          queuedVoiceSubmit = true;
+          if (recognitionActive && recognition) {
+            recognition.stop();
+          } else {
+            submitRecognizedSpeech();
+          }
+        }
+      }, 2500);
+    }
+
+    function stopConversation(status = 'Sesli konuşma durduruldu.') {
+      conversationMode = false;
+      queuedVoiceSubmit = false;
+      clearTimeout(listenTimer);
+      clearTimeout(voiceSilenceTimer);
+      voiceFinalTranscript = '';
+      voiceInterimTranscript = '';
+      preserveVoiceTurn = false;
+      $('conversation-toggle').setAttribute('aria-pressed', 'false');
+      $('conversation-toggle').textContent = '🗣️ Konuş';
+      $('conversation-toggle').setAttribute('aria-label', 'Karşılıklı sesli konuşmayı başlat');
+      $('mic-toggle').disabled = !recognition;
+      $('speak-toggle').disabled = !('speechSynthesis' in window);
+      $('speak-toggle').setAttribute('aria-pressed', 'false');
+      $('speak-toggle').textContent = '🔈 Sesli yanıt';
+      $('interrupt-toggle').hidden = true;
+      if (recognition && $('mic-toggle').getAttribute('aria-pressed') === 'true') {
+        recognition.stop();
+      }
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      speaking = false;
+      $('speech-status').textContent = status;
+    }
+
+    function speakReply(text, continueConversation = false) {
+      if (!window.speechSynthesis || !text) {
+        if (continueConversation && conversationMode) scheduleListening();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      speaking = true;
+      $('interrupt-toggle').hidden = Boolean(!continueConversation || !conversationMode || !recognition);
+      clearTimeout(listenTimer);
+      if (continueConversation && conversationMode && recognition &&
+          (recognitionActive || listeningStartPending)) {
+        stopRecognitionAfterSpeech = true;
+        recognition.stop();
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'tr-TR';
+      utterance.onend = () => {
+        speaking = false;
+        $('interrupt-toggle').hidden = true;
+        if (conversationMode) {
+          if (stopRecognitionAfterSpeech) {
+            stopRecognitionAfterSpeech = false;
+            voiceFinalTranscript = '';
+            voiceInterimTranscript = '';
+            clearTimeout(voiceSilenceTimer);
+            $('speech-status').textContent = 'Seni dinliyorum… Sorunu söyleyebilirsin.';
+            scheduleListening(350);
+          } else {
+            $('speech-status').textContent = 'Seni dinliyorum…';
+            scheduleListening(350);
+          }
+        }
+      };
+      utterance.onerror = () => {
+        speaking = false;
+        $('interrupt-toggle').hidden = true;
+        if (conversationMode) stopConversation('Sesli yanıt okunamadı; konuşma modu durduruldu.');
+      };
+      $('speech-status').textContent = continueConversation
+        ? "ANKA konuşuyor. Araya girmek için “Sözümü kes” düğmesine bas."
+        : 'ANKA konuşuyor…';
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function interruptAssistant() {
+      if (!conversationMode || !speaking) return;
+      stopRecognitionAfterSpeech = false;
+      speaking = false;
+      $('interrupt-toggle').hidden = true;
+      window.speechSynthesis.cancel();
+      $('speech-status').textContent = 'ANKA durduruldu; seni dinliyorum…';
+      if (recognitionActive || listeningStartPending) {
+        recognition.stop();
+      } else {
+        scheduleListening(350);
+      }
+    }
+
+    $('send').onsubmit = async (e) => {
+      e.preventDefault();
+      if (submitting) return;
+      const val = promptEl.value.trim();
+      if (!val) return;
+
+      submitting = true;
+      queuedVoiceSubmit = false;
+      clearTimeout(listenTimer);
+      if (recognition && $('mic-toggle').getAttribute('aria-pressed') === 'true') {
+        recognition.stop();
+      }
+      $('submit').disabled = true;
+      $('typing-status').textContent = 'ANKA düşünüyor…';
+      if (conversationMode) $('speech-status').textContent = 'ANKA yanıt hazırlıyor…';
+
+      try {
+        if (!current) await newChat();
+        append('user', val);
+        promptEl.value = '';
+        promptEl.style.height = 'auto';
+        const data = await post('/api/chat', { chat_id: current, message: val });
+        append('assistant', data.reply, data.memory_matches || 0, data.live_sources || []);
+        const inConversation = conversationMode;
+        if (inConversation || $('speak-toggle').getAttribute('aria-pressed') === 'true') {
+          speakReply(data.reply, inConversation);
+        }
+      } catch (err) {
+        append('assistant', 'İstek tamamlanamadı: ' + err.message);
+        if (conversationMode) stopConversation('İstek başarısız; sesli konuşma güvenlik için durduruldu.');
+      } finally {
+        submitting = false;
+        $('submit').disabled = false;
+        $('typing-status').textContent = '';
+        if (conversationMode && !speaking) scheduleListening();
+      }
+    };
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      $('mic-toggle').disabled = true;
+      $('mic-toggle').title = 'Bu tarayıcı ses tanımayı desteklemiyor.';
+      $('speech-status').textContent = 'Ses tanıma bu tarayıcıda desteklenmiyor.';
+    } else {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'tr-TR';
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.onstart = () => {
+        recognitionActive = true;
+        listeningStartPending = false;
+        if (!preserveVoiceTurn) {
+          voiceFinalTranscript = '';
+          voiceInterimTranscript = '';
+          clearTimeout(voiceSilenceTimer);
+        }
+        preserveVoiceTurn = false;
+        transcriptReady = false;
+        $('mic-toggle').setAttribute('aria-pressed', 'true');
+        $('mic-toggle').textContent = '⏹️';
+        $('speech-status').textContent = conversationMode
+          ? 'Seni dinliyorum. Sorunu bitirince kısa bir duraklama ver.'
+          : 'Dinleniyor…';
+      };
+      recognition.onresult = event => {
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript.trim();
+          if (!transcript) continue;
+          if (event.results[i].isFinal) {
+            voiceFinalTranscript = [voiceFinalTranscript, transcript].filter(Boolean).join(' ');
+            voiceInterimTranscript = '';
+          } else {
+            voiceInterimTranscript = transcript;
+          }
+          if (conversationMode) waitForSpeechEnd();
+        }
+        const visibleTranscript = [voiceFinalTranscript, voiceInterimTranscript].filter(Boolean).join(' ');
+        if (visibleTranscript) {
+          promptEl.value = visibleTranscript;
+          promptEl.dispatchEvent(new Event('input'));
+          transcriptReady = true;
+        }
+      };
+      recognition.onerror = event => {
+        if (event.error === 'aborted' && stopRecognitionAfterSpeech) {
+          $('speech-status').textContent = 'ANKA konuşuyor; bitince tekrar dinleyecek.';
+          return;
+        }
+        const messages = {
+          'not-allowed': 'Mikrofon izni verilmedi.',
+          'service-not-allowed': 'Tarayıcı ses hizmetine erişemedi.',
+          'no-speech': 'Ses algılanmadı; tekrar deneyebilirsin.',
+          'network': 'Ses tanıma hizmetine bağlanılamadı.'
+        };
+        $('speech-status').textContent = messages[event.error] || `Ses tanıma hatası: ${event.error}`;
+        if (conversationMode && ['not-allowed', 'service-not-allowed', 'network'].includes(event.error)) {
+          stopConversation('Ses hizmeti kullanılamadı; karşılıklı konuşma durduruldu.');
+        } else if (conversationMode && event.error === 'no-speech') {
+          $('speech-status').textContent = 'Seni dinliyorum… Sorunu söyleyebilirsin.';
+        }
+      };
+      recognition.onend = () => {
+        recognitionActive = false;
+        listeningStartPending = false;
+        $('mic-toggle').setAttribute('aria-pressed', 'false');
+        $('mic-toggle').textContent = '🎙️';
+        if (stopRecognitionAfterSpeech && conversationMode) {
+          stopRecognitionAfterSpeech = false;
+          voiceFinalTranscript = '';
+          voiceInterimTranscript = '';
+          clearTimeout(voiceSilenceTimer);
+          $('speech-status').textContent = 'Seni dinliyorum… Sorunu söyleyebilirsin.';
+          scheduleListening(250);
+          return;
+        }
+        if (queuedVoiceSubmit && conversationMode) {
+          submitRecognizedSpeech();
+          return;
+        }
+        if (transcriptReady) {
+          if (!conversationMode) {
+            promptEl.value = [voiceFinalTranscript, voiceInterimTranscript].filter(Boolean).join(' ');
+            $('speech-status').textContent = 'Metin hazır; gözden geçirip Gönder’e bas.';
+          }
+        } else if (!conversationMode && $('speech-status').textContent === 'Dinleniyor…') {
+          $('speech-status').textContent = 'Konuşma algılanmadı.';
+        }
+        if (conversationMode && !submitting && !speaking) {
+          const preserveTurn = Boolean(voiceFinalTranscript.trim() || voiceInterimTranscript.trim());
+          scheduleListening(preserveTurn ? 250 : 500, preserveTurn);
+        }
+      };
+      $('mic-toggle').onclick = () => {
+        if (conversationMode) return;
+        if ($('mic-toggle').getAttribute('aria-pressed') === 'true') {
+          recognition.stop();
+        } else {
+          try {
+            recognition.continuous = false;
+            listeningStartPending = true;
+            recognition.start();
+          } catch (err) {
+            listeningStartPending = false;
+            $('speech-status').textContent = 'Ses tanıma başlatılamadı. Birkaç saniye sonra tekrar dene.';
+          }
+        }
+      };
+    }
+    $('speak-toggle').disabled = !('speechSynthesis' in window);
+    $('speak-toggle').onclick = () => {
+      if (conversationMode) return;
+      const enabled = $('speak-toggle').getAttribute('aria-pressed') !== 'true';
+      $('speak-toggle').setAttribute('aria-pressed', String(enabled));
+      $('speak-toggle').textContent = enabled ? '🔊 Sesli yanıt açık' : '🔈 Sesli yanıt';
+      if (!enabled && window.speechSynthesis) window.speechSynthesis.cancel();
+      if (!window.speechSynthesis) $('speech-status').textContent = 'Sesli okuma bu tarayıcıda desteklenmiyor.';
+    };
+    $('conversation-toggle').disabled = !recognition || !('speechSynthesis' in window);
+    if ($('conversation-toggle').disabled) {
+      $('conversation-toggle').title = 'Karşılıklı konuşma için ses tanıma ve sesli okuma desteği gerekli.';
+      $('speech-status').textContent = 'Karşılıklı konuşma bu tarayıcıda desteklenmiyor.';
+    }
+    $('conversation-toggle').onclick = () => {
+      if ($('conversation-toggle').disabled) return;
+      if (conversationMode) {
+        stopConversation();
+        return;
+      }
+      conversationMode = true;
+      $('conversation-toggle').setAttribute('aria-pressed', 'true');
+      $('conversation-toggle').textContent = '⏹ Durdur';
+      $('conversation-toggle').setAttribute('aria-label', 'Karşılıklı sesli konuşmayı durdur');
+      $('mic-toggle').disabled = true;
+      $('speak-toggle').disabled = true;
+      $('speak-toggle').setAttribute('aria-pressed', 'true');
+      $('speak-toggle').textContent = '🔊 Konuşma açık';
+      $('speech-status').textContent = 'Mikrofon izni isteniyor… Ses tanıma hizmeti çevrimiçi işlenebilir.';
+      voiceFinalTranscript = '';
+      voiceInterimTranscript = '';
+      scheduleListening(0);
+    };
+    $('interrupt-toggle').onclick = interruptAssistant;
+
+    // Coding Agent Modal Controls
+    $('open-coder').onclick = () => $('coder-modal').classList.add('active');
+    $('close-coder').onclick = () => $('coder-modal').classList.remove('active');
+
+    $('act-analyze').onclick = async () => {
+      const code = $('agent-code').value;
+      const resEl = $('coder-result');
+      resEl.style.display = 'block';
+      resEl.textContent = 'Kod inceleniyor…';
+      try {
+        const d = await post('/api/agent/coding', { action: 'analyze', code });
+        resEl.textContent = JSON.stringify(d, null, 2);
+      } catch (err) {
+        resEl.textContent = 'Hata: ' + err.message;
+      }
+    };
+
+    $('act-breakdown').onclick = async () => {
+      const code = $('agent-code').value;
+      const resEl = $('coder-result');
+      resEl.style.display = 'block';
+      resEl.textContent = 'Kod küçük adımlara bölünüyor…';
+      try {
+        const d = await post('/api/agent/coding', { action: 'breakdown', code });
+        if (d.steps) {
+          let out = `✦ ${d.summary}\n\n`;
+          d.steps.forEach(s => {
+            out += `[Adım ${s.step}] ${s.title} (Satır ${s.lines})\n${s.description}\n---\n${s.code}\n\n`;
+          });
+          resEl.textContent = out;
+        } else {
+          resEl.textContent = JSON.stringify(d, null, 2);
+        }
+      } catch (err) {
+        resEl.textContent = 'Hata: ' + err.message;
+      }
+    };
+
+    // Load initial state
+    loadChats();
+    api('/api/status').then(d => {
+      const status = $('status');
+      status.replaceChildren();
+      const rows = [
+        ['Eski veritabanı:', d.legacy.integrity === 'ok' ? 'Sağlam' : 'Hata'],
+        ['OpenJarvis:', d.jarvis.installed ? 'Kurulu, entegre değil' : 'Kurulu değil'],
+        ['ANKA araçları:', 'Statik kod inceleme aktif'],
+        ['Hava durumu:', `${d.live_data.weather_provider} · varsayılan ${d.live_data.weather_default_location}`],
+        ['Web araması:', `${d.live_data.web_search_provider} · ücretsiz, 100 sorgu/gün`],
+        ['Kod çalıştırma:', 'İzolasyon yok; devre dışı']
+      ];
+      rows.forEach(([label, value], index) => {
+        if (index) status.append(document.createElement('br'));
+        const heading = document.createElement('b');
+        heading.textContent = label;
+        status.append(heading, document.createTextNode(' ' + value));
+      });
+    }).catch(e => $('status').textContent = e.message);
+    api('/api/collection-counts').then(counts => {
+      document.querySelectorAll('[data-count]').forEach(el => {
+        el.textContent = String(counts[el.dataset.count] ?? 0);
+      });
+    }).catch(e => console.error(e));
+  </script>
+</body>
+</html>
